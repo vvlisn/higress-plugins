@@ -1,0 +1,591 @@
+
+<!DOCTYPE html>
+<html>
+	<head>
+		<meta http-equiv="Content-Type" content="text/html; charset=utf-8">
+		<title>config: Go Coverage Report</title>
+		<style>
+			body {
+				background: black;
+				color: rgb(80, 80, 80);
+			}
+			body, pre, #legend span {
+				font-family: Menlo, monospace;
+				font-weight: bold;
+			}
+			#topbar {
+				background: black;
+				position: fixed;
+				top: 0; left: 0; right: 0;
+				height: 42px;
+				border-bottom: 1px solid rgb(80, 80, 80);
+			}
+			#content {
+				margin-top: 50px;
+			}
+			#nav, #legend {
+				float: left;
+				margin-left: 10px;
+			}
+			#legend {
+				margin-top: 12px;
+			}
+			#nav {
+				margin-top: 10px;
+			}
+			#legend span {
+				margin: 0 5px;
+			}
+			.cov0 { color: rgb(192, 0, 0) }
+.cov1 { color: rgb(128, 128, 128) }
+.cov2 { color: rgb(116, 140, 131) }
+.cov3 { color: rgb(104, 152, 134) }
+.cov4 { color: rgb(92, 164, 137) }
+.cov5 { color: rgb(80, 176, 140) }
+.cov6 { color: rgb(68, 188, 143) }
+.cov7 { color: rgb(56, 200, 146) }
+.cov8 { color: rgb(44, 212, 149) }
+.cov9 { color: rgb(32, 224, 152) }
+.cov10 { color: rgb(20, 236, 155) }
+
+		</style>
+	</head>
+	<body>
+		<div id="topbar">
+			<div id="nav">
+				<select id="files">
+				
+				<option value="file0">cluster-mcp-tool-rate-limit/config/config.go (80.0%)</option>
+				
+				<option value="file1">cluster-mcp-tool-rate-limit/main.go (83.9%)</option>
+				
+				<option value="file2">cluster-mcp-tool-rate-limit/util/utils.go (100.0%)</option>
+				
+				</select>
+			</div>
+			<div id="legend">
+				<span>not tracked</span>
+			
+				<span class="cov0">not covered</span>
+				<span class="cov8">covered</span>
+			
+			</div>
+		</div>
+		<div id="content">
+		
+		<pre class="file" id="file0" style="display: none">package config
+
+import (
+        "errors"
+        "fmt"
+        "regexp"
+        "strings"
+
+        "github.com/higress-group/wasm-go/pkg/wrapper"
+        "github.com/tidwall/gjson"
+)
+
+type RuleKind string
+type ToolMatcherType string
+
+const (
+        RuleByTool          RuleKind = "tool"
+        RuleByHeader        RuleKind = "header"
+        RuleByHeaderAndTool RuleKind = "header_and_tool"
+
+        ExactToolMatcherType  ToolMatcherType = "exact"
+        RegexpToolMatcherType ToolMatcherType = "regexp"
+        AllToolMatcherType    ToolMatcherType = "all"
+
+        DefaultRejectedCode uint32 = 429
+        DefaultRejectedMsg         = "Too many requests"
+
+        Second           int64 = 1
+        SecondsPerMinute       = 60 * Second
+        SecondsPerHour         = 60 * SecondsPerMinute
+        SecondsPerDay          = 24 * SecondsPerHour
+
+        RateLimitLimitHeader     = "X-RateLimit-Limit"
+        RateLimitRemainingHeader = "X-RateLimit-Remaining"
+        RateLimitResetHeader     = "X-RateLimit-Reset"
+)
+
+var timeWindows = map[string]int64{
+        "query_per_second": Second,
+        "query_per_minute": SecondsPerMinute,
+        "query_per_hour":   SecondsPerHour,
+        "query_per_day":    SecondsPerDay,
+}
+
+type ClusterMCPToolRateLimitConfig struct {
+        RuleName             string
+        MatchPath            string
+        Rules                []LimitRule
+        ShowLimitQuotaHeader bool
+        RejectedCode         uint32
+        RejectedMsg          string
+        RedisClient          wrapper.RedisClient
+}
+
+type LimitRule struct {
+        By          RuleKind
+        Header      string
+        Tool        string
+        ToolMatcher ToolMatcherType
+        // ToolRegexp is a compiled regex for tool matching.
+        // Note: regexp.Regexp is safe for concurrent use by multiple goroutines.
+        ToolRegexp *regexp.Regexp
+        Count      int64
+        TimeWindow int64
+}
+
+func InitRedisClusterClient(json gjson.Result, cfg *ClusterMCPToolRateLimitConfig) error <span class="cov0" title="0">{
+        redisConfig := json.Get("redis")
+        if !redisConfig.Exists() </span><span class="cov0" title="0">{
+                return errors.New("missing redis in config")
+        }</span>
+
+        <span class="cov0" title="0">serviceName := redisConfig.Get("service_name").String()
+        if serviceName == "" </span><span class="cov0" title="0">{
+                return errors.New("redis service name must not be empty")
+        }</span>
+
+        <span class="cov0" title="0">servicePort := int(redisConfig.Get("service_port").Int())
+        if servicePort == 0 </span><span class="cov0" title="0">{
+                if strings.HasSuffix(serviceName, ".static") </span><span class="cov0" title="0">{
+                        servicePort = 80
+                }</span> else<span class="cov0" title="0"> {
+                        servicePort = 6379
+                }</span>
+        }
+
+        <span class="cov0" title="0">username := redisConfig.Get("username").String()
+        password := redisConfig.Get("password").String()
+        timeout := int(redisConfig.Get("timeout").Int())
+        if timeout == 0 </span><span class="cov0" title="0">{
+                timeout = 1000
+        }</span>
+
+        <span class="cov0" title="0">cfg.RedisClient = wrapper.NewRedisClusterClient(wrapper.FQDNCluster{
+                FQDN: serviceName,
+                Port: int64(servicePort),
+        })
+        database := int(redisConfig.Get("database").Int())
+        return cfg.RedisClient.Init(username, password, int64(timeout), wrapper.WithDataBase(database))</span>
+}
+
+func ParseClusterMCPToolRateLimitConfig(json gjson.Result, cfg *ClusterMCPToolRateLimitConfig) error <span class="cov8" title="1">{
+        ruleName := json.Get("rule_name").String()
+        if ruleName == "" </span><span class="cov8" title="1">{
+                return errors.New("missing rule_name in config")
+        }</span>
+        <span class="cov8" title="1">cfg.RuleName = ruleName
+        cfg.MatchPath = json.Get("match_path").String()
+
+        rules, err := parseRules(json.Get("rules"))
+        if err != nil </span><span class="cov8" title="1">{
+                return err
+        }</span>
+        <span class="cov8" title="1">cfg.Rules = rules
+
+        if showLimitQuotaHeader := json.Get("show_limit_quota_header"); showLimitQuotaHeader.Exists() </span><span class="cov8" title="1">{
+                cfg.ShowLimitQuotaHeader = showLimitQuotaHeader.Bool()
+        }</span>
+
+        <span class="cov8" title="1">if rejectedCode := json.Get("rejected_code"); rejectedCode.Exists() </span><span class="cov8" title="1">{
+                cfg.RejectedCode = uint32(rejectedCode.Uint())
+        }</span> else<span class="cov8" title="1"> {
+                cfg.RejectedCode = DefaultRejectedCode
+        }</span>
+
+        <span class="cov8" title="1">if rejectedMsg := json.Get("rejected_msg"); rejectedMsg.Exists() </span><span class="cov8" title="1">{
+                cfg.RejectedMsg = rejectedMsg.String()
+        }</span> else<span class="cov8" title="1"> {
+                cfg.RejectedMsg = DefaultRejectedMsg
+        }</span>
+
+        <span class="cov8" title="1">return nil</span>
+}
+
+func (r LimitRule) MatchesTool(toolName string) bool <span class="cov8" title="1">{
+        switch r.ToolMatcher </span>{
+        case AllToolMatcherType:<span class="cov8" title="1">
+                return true</span>
+        case RegexpToolMatcherType:<span class="cov8" title="1">
+                return r.ToolRegexp != nil &amp;&amp; r.ToolRegexp.MatchString(toolName)</span>
+        default:<span class="cov8" title="1">
+                return r.Tool == toolName</span>
+        }
+}
+
+func parseRules(rulesResult gjson.Result) ([]LimitRule, error) <span class="cov8" title="1">{
+        if !rulesResult.Exists() </span><span class="cov8" title="1">{
+                return nil, errors.New("missing rules in config")
+        }</span>
+        <span class="cov8" title="1">items := rulesResult.Array()
+        if len(items) == 0 </span><span class="cov8" title="1">{
+                return nil, errors.New("config rules cannot be empty")
+        }</span>
+
+        <span class="cov8" title="1">rules := make([]LimitRule, 0, len(items))
+        for _, item := range items </span><span class="cov8" title="1">{
+                rule, err := parseRule(item)
+                if err != nil </span><span class="cov8" title="1">{
+                        return nil, err
+                }</span>
+                <span class="cov8" title="1">rules = append(rules, *rule)</span>
+        }
+
+        <span class="cov8" title="1">return rules, nil</span>
+}
+
+func parseRule(item gjson.Result) (*LimitRule, error) <span class="cov8" title="1">{
+        by := RuleKind(strings.TrimSpace(item.Get("by").String()))
+        rule := &amp;LimitRule{By: by}
+
+        switch by </span>{
+        case RuleByTool:<span class="cov8" title="1">
+                if err := initToolMatcher(rule, item.Get("tool").String(), false); err != nil </span><span class="cov8" title="1">{
+                        return nil, err
+                }</span>
+        case RuleByHeader:<span class="cov8" title="1">
+                rule.Header = strings.TrimSpace(item.Get("header").String())
+                if rule.Header == "" </span><span class="cov8" title="1">{
+                        return nil, errors.New("rules by=header requires non-empty header")
+                }</span>
+        case RuleByHeaderAndTool:<span class="cov8" title="1">
+                rule.Header = strings.TrimSpace(item.Get("header").String())
+                if rule.Header == "" </span><span class="cov8" title="1">{
+                        return nil, errors.New("rules by=header_and_tool requires non-empty header")
+                }</span>
+                <span class="cov8" title="1">if err := initToolMatcher(rule, item.Get("tool").String(), true); err != nil </span><span class="cov0" title="0">{
+                        return nil, err
+                }</span>
+        default:<span class="cov8" title="1">
+                return nil, fmt.Errorf("unsupported rules by value: %s", by)</span>
+        }
+
+        <span class="cov8" title="1">configured := false
+        for timeWindowKey, duration := range timeWindows </span><span class="cov8" title="1">{
+                q := item.Get(timeWindowKey)
+                if !q.Exists() </span><span class="cov8" title="1">{
+                        continue</span>
+                }
+                <span class="cov8" title="1">count := q.Int()
+                if count &lt;= 0 </span><span class="cov8" title="1">{
+                        return nil, fmt.Errorf("'%s' must be a positive integer, got %d", timeWindowKey, count)
+                }</span>
+                <span class="cov8" title="1">rule.Count = count
+                rule.TimeWindow = duration
+                configured = true
+                break</span>
+        }
+        <span class="cov8" title="1">if !configured </span><span class="cov8" title="1">{
+                return nil, errors.New("one of 'query_per_second', 'query_per_minute', 'query_per_hour', or 'query_per_day' must be set for each rule")
+        }</span>
+
+        <span class="cov8" title="1">return rule, nil</span>
+}
+
+func initToolMatcher(rule *LimitRule, tool string, allowWildcardDefault bool) error <span class="cov8" title="1">{
+        tool = strings.TrimSpace(tool)
+        if tool == "" </span><span class="cov8" title="1">{
+                if allowWildcardDefault </span><span class="cov8" title="1">{
+                        rule.Tool = "*"
+                        rule.ToolMatcher = AllToolMatcherType
+                        return nil
+                }</span>
+                <span class="cov8" title="1">return errors.New("rules by=tool requires non-empty tool")</span>
+        }
+
+        <span class="cov8" title="1">rule.Tool = tool
+        switch </span>{
+        case tool == "*":<span class="cov8" title="1">
+                rule.ToolMatcher = AllToolMatcherType</span>
+        case strings.HasPrefix(tool, "regexp:"):<span class="cov8" title="1">
+                expr := strings.TrimPrefix(tool, "regexp:")
+                re, err := regexp.Compile(expr)
+                if err != nil </span><span class="cov8" title="1">{
+                        return fmt.Errorf("failed to compile regex for tool '%s': %w", tool, err)
+                }</span>
+                <span class="cov8" title="1">rule.ToolMatcher = RegexpToolMatcherType
+                rule.ToolRegexp = re</span>
+        default:<span class="cov8" title="1">
+                rule.ToolMatcher = ExactToolMatcherType</span>
+        }
+
+        <span class="cov8" title="1">return nil</span>
+}
+</pre>
+		
+		<pre class="file" id="file1" style="display: none">package main
+
+import (
+        "fmt"
+        "strconv"
+        "strings"
+
+        "cluster-mcp-tool-rate-limit/config"
+        "cluster-mcp-tool-rate-limit/util"
+
+        "github.com/higress-group/proxy-wasm-go-sdk/proxywasm"
+        "github.com/higress-group/proxy-wasm-go-sdk/proxywasm/types"
+        "github.com/higress-group/wasm-go/pkg/log"
+        "github.com/higress-group/wasm-go/pkg/wrapper"
+        "github.com/tidwall/gjson"
+        "github.com/tidwall/resp"
+)
+
+func main() {<span class="cov0" title="0">}</span>
+
+func init() <span class="cov8" title="1">{
+        wrapper.SetCtx(
+                "cluster-mcp-tool-rate-limit",
+                wrapper.ParseConfig(parseConfig),
+                wrapper.ProcessRequestHeaders(onHttpRequestHeaders),
+                wrapper.ProcessRequestBody(onHttpRequestBody),
+                wrapper.ProcessResponseHeaders(onHttpResponseHeaders),
+        )
+}</span>
+
+const (
+        RedisKeyPrefix                   = "higress-cluster-mcp-tool-rate-limit"
+        ClusterToolRateLimitFormat       = RedisKeyPrefix + ":%s:tool:%d:%s"
+        ClusterHeaderRateLimitFormat     = RedisKeyPrefix + ":%s:header:%s:%d:%s"
+        ClusterHeaderToolRateLimitFormat = RedisKeyPrefix + ":%s:header_and_tool:%s:%d:%s:%s"
+
+        LimitContextKey     = "LimitContext"
+        DefaultMaxBodyBytes = 1024 * 1024
+)
+
+type LimitContext struct {
+        count     int
+        remaining int
+        reset     int
+}
+
+func parseConfig(json gjson.Result, cfg *config.ClusterMCPToolRateLimitConfig) error <span class="cov8" title="1">{
+        if err := config.InitRedisClusterClient(json, cfg); err != nil </span><span class="cov0" title="0">{
+                return err
+        }</span>
+        <span class="cov8" title="1">return config.ParseClusterMCPToolRateLimitConfig(json, cfg)</span>
+}
+
+func onHttpRequestHeaders(ctx wrapper.HttpContext, cfg config.ClusterMCPToolRateLimitConfig) types.Action <span class="cov8" title="1">{
+        ctx.DisableReroute()
+        if !shouldInspectRequest(ctx, cfg) </span><span class="cov8" title="1">{
+                ctx.DontReadRequestBody()
+                return types.ActionContinue
+        }</span>
+        <span class="cov8" title="1">ctx.SetRequestBodyBufferLimit(DefaultMaxBodyBytes)
+        return types.HeaderStopIteration</span>
+}
+
+func onHttpRequestBody(ctx wrapper.HttpContext, cfg config.ClusterMCPToolRateLimitConfig, body []byte) types.Action <span class="cov8" title="1">{
+        if len(body) == 0 || util.IsJSONArray(body) </span><span class="cov8" title="1">{
+                return types.ActionContinue
+        }</span>
+        <span class="cov8" title="1">if !gjson.ValidBytes(body) </span><span class="cov8" title="1">{
+                log.Debugf("request body is not valid JSON")
+                return types.ActionContinue
+        }</span>
+        <span class="cov8" title="1">if gjson.GetBytes(body, "jsonrpc").String() == "" </span><span class="cov0" title="0">{
+                return types.ActionContinue
+        }</span>
+        <span class="cov8" title="1">if gjson.GetBytes(body, "method").String() != "tools/call" </span><span class="cov8" title="1">{
+                return types.ActionContinue
+        }</span>
+
+        <span class="cov8" title="1">toolName := gjson.GetBytes(body, "params.name").String()
+        if toolName == "" </span><span class="cov0" title="0">{
+                log.Debugf("tools/call request without params.name")
+                return types.ActionContinue
+        }</span>
+
+        <span class="cov8" title="1">rule, limitKey := matchRuleAndBuildLimitKey(cfg, toolName)
+        if rule == nil </span><span class="cov8" title="1">{
+                return types.ActionContinue
+        }</span>
+        <span class="cov8" title="1">keys := []interface{}{limitKey}
+        args := []interface{}{rule.Count, rule.TimeWindow}
+        err := cfg.RedisClient.Eval(FixedWindowScript, 1, keys, args, func(response resp.Value) </span><span class="cov8" title="1">{
+                resultArray := response.Array()
+                if len(resultArray) != 3 </span><span class="cov0" title="0">{
+                        log.Errorf("redis response parse error, response: %v", response)
+                        proxywasm.ResumeHttpRequest()
+                        return
+                }</span>
+
+                <span class="cov8" title="1">threshold, current, ttl := resultArray[0].Integer(), resultArray[1].Integer(), resultArray[2].Integer()
+                limitCtx := LimitContext{
+                        count:     threshold,
+                        remaining: threshold - current,
+                        reset:     ttl,
+                }
+                if current &gt; threshold </span><span class="cov8" title="1">{
+                        rejected(cfg, limitCtx)
+                        return
+                }</span>
+
+                <span class="cov8" title="1">ctx.SetContext(LimitContextKey, limitCtx)
+                proxywasm.ResumeHttpRequest()</span>
+        })
+        <span class="cov8" title="1">if err != nil </span><span class="cov0" title="0">{
+                log.Errorf("redis eval failed: %v", err)
+                return types.ActionContinue
+        }</span>
+
+        <span class="cov8" title="1">return types.DataStopIterationAndWatermark</span>
+}
+
+func onHttpResponseHeaders(ctx wrapper.HttpContext, cfg config.ClusterMCPToolRateLimitConfig) types.Action <span class="cov8" title="1">{
+        limitContext, ok := ctx.GetContext(LimitContextKey).(LimitContext)
+        if !ok </span><span class="cov0" title="0">{
+                return types.ActionContinue
+        }</span>
+        <span class="cov8" title="1">if cfg.ShowLimitQuotaHeader </span><span class="cov8" title="1">{
+                _ = proxywasm.ReplaceHttpResponseHeader(config.RateLimitLimitHeader, strconv.Itoa(limitContext.count))
+                _ = proxywasm.ReplaceHttpResponseHeader(config.RateLimitRemainingHeader, strconv.Itoa(limitContext.remaining))
+        }</span>
+        <span class="cov8" title="1">return types.ActionContinue</span>
+}
+
+func shouldInspectRequest(ctx wrapper.HttpContext, cfg config.ClusterMCPToolRateLimitConfig) bool <span class="cov8" title="1">{
+        if strings.ToUpper(ctx.Method()) != "POST" </span><span class="cov0" title="0">{
+                return false
+        }</span>
+        <span class="cov8" title="1">if !ctx.HasRequestBody() </span><span class="cov0" title="0">{
+                return false
+        }</span>
+        <span class="cov8" title="1">if cfg.MatchPath == "" </span><span class="cov0" title="0">{
+                return true
+        }</span>
+        <span class="cov8" title="1">return strings.HasPrefix(util.PathWithoutQuery(ctx.Path()), cfg.MatchPath)</span>
+}
+
+func matchRuleAndBuildLimitKey(cfg config.ClusterMCPToolRateLimitConfig, toolName string) (*config.LimitRule, string) <span class="cov8" title="1">{
+        for _, rule := range cfg.Rules </span><span class="cov8" title="1">{
+                switch rule.By </span>{
+                case config.RuleByTool:<span class="cov8" title="1">
+                        if !rule.MatchesTool(toolName) </span><span class="cov8" title="1">{
+                                continue</span>
+                        }
+                        <span class="cov8" title="1">return &amp;rule, fmt.Sprintf(ClusterToolRateLimitFormat, cfg.RuleName, rule.TimeWindow, toolName)</span>
+                case config.RuleByHeader:<span class="cov8" title="1">
+                        headerValue, ok := getRequestHeaderValue(rule.Header)
+                        if !ok </span><span class="cov8" title="1">{
+                                continue</span>
+                        }
+                        <span class="cov8" title="1">return &amp;rule, fmt.Sprintf(ClusterHeaderRateLimitFormat, cfg.RuleName, rule.Header, rule.TimeWindow, headerValue)</span>
+                case config.RuleByHeaderAndTool:<span class="cov8" title="1">
+                        if !rule.MatchesTool(toolName) </span><span class="cov8" title="1">{
+                                continue</span>
+                        }
+                        <span class="cov8" title="1">headerValue, ok := getRequestHeaderValue(rule.Header)
+                        if !ok </span><span class="cov8" title="1">{
+                                continue</span>
+                        }
+                        <span class="cov8" title="1">return &amp;rule, fmt.Sprintf(ClusterHeaderToolRateLimitFormat, cfg.RuleName, rule.Header, rule.TimeWindow, headerValue, toolName)</span>
+                }
+        }
+
+        <span class="cov8" title="1">return nil, ""</span>
+}
+
+func getRequestHeaderValue(headerName string) (string, bool) <span class="cov8" title="1">{
+        headerValue, err := proxywasm.GetHttpRequestHeader(headerName)
+        if err != nil </span><span class="cov8" title="1">{
+                log.Debugf("failed to get request header %s: %v", headerName, err)
+                return "", false
+        }</span>
+        <span class="cov8" title="1">if headerValue == "" </span><span class="cov0" title="0">{
+                return "", false
+        }</span>
+
+        <span class="cov8" title="1">return headerValue, true</span>
+}
+
+func rejected(cfg config.ClusterMCPToolRateLimitConfig, context LimitContext) <span class="cov8" title="1">{
+        headers := map[string][]string{
+                config.RateLimitResetHeader: {strconv.Itoa(context.reset)},
+        }
+        if cfg.ShowLimitQuotaHeader </span><span class="cov8" title="1">{
+                headers[config.RateLimitLimitHeader] = []string{strconv.Itoa(context.count)}
+                headers[config.RateLimitRemainingHeader] = []string{"0"}
+        }</span>
+        <span class="cov8" title="1">_ = proxywasm.SendHttpResponseWithDetail(
+                cfg.RejectedCode,
+                "cluster-mcp-tool-rate-limit.rejected",
+                util.ReconvertHeaders(headers),
+                []byte(cfg.RejectedMsg),
+                -1,
+        )</span>
+}
+</pre>
+		
+		<pre class="file" id="file2" style="display: none">package util
+
+import (
+        "sort"
+        "strings"
+)
+
+// PathWithoutQuery strips the query string so prefix matching is stable.
+func PathWithoutQuery(path string) string <span class="cov8" title="1">{
+        if idx := strings.IndexByte(path, '?'); idx &gt;= 0 </span><span class="cov8" title="1">{
+                return path[:idx]
+        }</span>
+        <span class="cov8" title="1">return path</span>
+}
+
+// IsJSONArray reports whether the request body starts with a JSON array.
+func IsJSONArray(body []byte) bool <span class="cov8" title="1">{
+        trimmed := strings.TrimSpace(string(body))
+        return len(trimmed) &gt; 0 &amp;&amp; trimmed[0] == '['
+}</span>
+
+// ReconvertHeaders converts map headers to envoy style pairs.
+func ReconvertHeaders(hs map[string][]string) [][2]string <span class="cov8" title="1">{
+        var ret [][2]string
+        for k, vs := range hs </span><span class="cov8" title="1">{
+                for _, v := range vs </span><span class="cov8" title="1">{
+                        ret = append(ret, [2]string{k, v})
+                }</span>
+        }
+        <span class="cov8" title="1">sort.SliceStable(ret, func(i, j int) bool </span><span class="cov8" title="1">{
+                return ret[i][0] &lt; ret[j][0]
+        }</span>)
+        <span class="cov8" title="1">return ret</span>
+}
+</pre>
+		
+		</div>
+	</body>
+	<script>
+	(function() {
+		var files = document.getElementById('files');
+		var visible;
+		files.addEventListener('change', onChange, false);
+		function select(part) {
+			if (visible)
+				visible.style.display = 'none';
+			visible = document.getElementById(part);
+			if (!visible)
+				return;
+			files.value = part;
+			visible.style.display = 'block';
+			location.hash = part;
+		}
+		function onChange() {
+			select(files.value);
+			window.scrollTo(0, 0);
+		}
+		if (location.hash != "") {
+			select(location.hash.substr(1));
+		}
+		if (!visible) {
+			select("file0");
+		}
+	})();
+	</script>
+</html>

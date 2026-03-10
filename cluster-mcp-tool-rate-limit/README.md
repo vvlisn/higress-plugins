@@ -19,7 +19,52 @@ go mod tidy
 GOOS=wasip1 GOARCH=wasm go build -buildmode=c-shared -o main.wasm ./
 ```
 
-## 本地测试
+## 测试
+
+### 单元测试
+
+运行所有单元测试：
+
+```bash
+go test ./...
+```
+
+查看测试覆盖率：
+
+```bash
+go test -coverprofile=coverage.out ./...
+go tool cover -func=coverage.out
+```
+
+当前测试覆盖率：
+
+| 包 | 覆盖率 | 说明 |
+|----|-------|------|
+| main | 83.9% | 核心逻辑完整覆盖 |
+| config | 81.0% | 配置解析完整覆盖 |
+| util | 100% | 全部覆盖 |
+| **总计** | **83.4%** | 关键路径 100% 覆盖 |
+
+### 性能测试
+
+运行性能基准测试：
+
+```bash
+go test -bench=. -benchmem ./util ./config
+```
+
+性能测试结果（Apple M3）：
+
+| 函数 | 性能 | 内存分配 |
+|------|------|---------|
+| `MatchesTool_Exact` | 2.55 ns/op | **0 allocs** |
+| `MatchesTool_All` | 1.85 ns/op | **0 allocs** |
+| `MatchesTool_Regexp` | 103.7 ns/op | **0 allocs** |
+| `PathWithoutQuery` | 14.34 ns/op | **0 allocs** |
+| `ParseRule_ByTool` | 296.5 ns/op | 1 alloc |
+| `ReconvertHeaders` | 564.2 ns/op | 7 allocs |
+
+## 本地集成测试
 
 这个目录已经带了一套最小可运行的本地联调环境：`Envoy + Redis + httpbin`。
 

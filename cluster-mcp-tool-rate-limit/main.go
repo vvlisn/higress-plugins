@@ -33,30 +33,9 @@ const (
 	ClusterToolRateLimitFormat       = RedisKeyPrefix + ":%s:tool:%d:%s"
 	ClusterHeaderRateLimitFormat     = RedisKeyPrefix + ":%s:header:%s:%d:%s"
 	ClusterHeaderToolRateLimitFormat = RedisKeyPrefix + ":%s:header_and_tool:%s:%d:%s:%s"
-	FixedWindowScript                = `
-		local key = KEYS[1]
-		local threshold = tonumber(ARGV[1])
-		local window = tonumber(ARGV[2])
 
-		local current = tonumber(redis.call('get', key) or "0")
-
-		if current > threshold then
-			return {threshold, current, redis.call('ttl', key)}
-		end
-
-		current = redis.call('incr', key)
-		if current == 1 then
-			redis.call('expire', key, window)
-		end
-
-		return {threshold, current, redis.call('ttl', key)}
-	`
-
-	LimitContextKey          = "LimitContext"
-	RateLimitLimitHeader     = "X-RateLimit-Limit"
-	RateLimitRemainingHeader = "X-RateLimit-Remaining"
-	RateLimitResetHeader     = "X-RateLimit-Reset"
-	DefaultMaxBodyBytes      = 1024 * 1024
+	LimitContextKey     = "LimitContext"
+	DefaultMaxBodyBytes = 1024 * 1024
 )
 
 type LimitContext struct {
@@ -87,7 +66,7 @@ func onHttpRequestBody(ctx wrapper.HttpContext, cfg config.ClusterMCPToolRateLim
 		return types.ActionContinue
 	}
 	if !gjson.ValidBytes(body) {
-		log.Debugf("cluster-mcp-tool-rate-limit: request body is not valid JSON")
+		log.Debugf("request body is not valid JSON")
 		return types.ActionContinue
 	}
 	if gjson.GetBytes(body, "jsonrpc").String() == "" {
@@ -99,7 +78,7 @@ func onHttpRequestBody(ctx wrapper.HttpContext, cfg config.ClusterMCPToolRateLim
 
 	toolName := gjson.GetBytes(body, "params.name").String()
 	if toolName == "" {
-		log.Debugf("cluster-mcp-tool-rate-limit: tools/call request without params.name")
+		log.Debugf("tools/call request without params.name")
 		return types.ActionContinue
 	}
 
@@ -132,7 +111,7 @@ func onHttpRequestBody(ctx wrapper.HttpContext, cfg config.ClusterMCPToolRateLim
 		proxywasm.ResumeHttpRequest()
 	})
 	if err != nil {
-		log.Errorf("redis call failed: %v", err)
+		log.Errorf("redis eval failed: %v", err)
 		return types.ActionContinue
 	}
 
@@ -145,8 +124,8 @@ func onHttpResponseHeaders(ctx wrapper.HttpContext, cfg config.ClusterMCPToolRat
 		return types.ActionContinue
 	}
 	if cfg.ShowLimitQuotaHeader {
-		_ = proxywasm.ReplaceHttpResponseHeader(RateLimitLimitHeader, strconv.Itoa(limitContext.count))
-		_ = proxywasm.ReplaceHttpResponseHeader(RateLimitRemainingHeader, strconv.Itoa(limitContext.remaining))
+		_ = proxywasm.ReplaceHttpResponseHeader(config.RateLimitLimitHeader, strconv.Itoa(limitContext.count))
+		_ = proxywasm.ReplaceHttpResponseHeader(config.RateLimitRemainingHeader, strconv.Itoa(limitContext.remaining))
 	}
 	return types.ActionContinue
 }
@@ -196,11 +175,10 @@ func matchRuleAndBuildLimitKey(cfg config.ClusterMCPToolRateLimitConfig, toolNam
 func getRequestHeaderValue(headerName string) (string, bool) {
 	headerValue, err := proxywasm.GetHttpRequestHeader(headerName)
 	if err != nil {
-		log.Debugf("cluster-mcp-tool-rate-limit: failed to get request header %s: %v", headerName, err)
+		log.Debugf("failed to get request header %s: %v", headerName, err)
 		return "", false
 	}
 	if headerValue == "" {
-		log.Debugf("cluster-mcp-tool-rate-limit: request header %s is empty", headerName)
 		return "", false
 	}
 
@@ -209,11 +187,11 @@ func getRequestHeaderValue(headerName string) (string, bool) {
 
 func rejected(cfg config.ClusterMCPToolRateLimitConfig, context LimitContext) {
 	headers := map[string][]string{
-		RateLimitResetHeader: {strconv.Itoa(context.reset)},
+		config.RateLimitResetHeader: {strconv.Itoa(context.reset)},
 	}
 	if cfg.ShowLimitQuotaHeader {
-		headers[RateLimitLimitHeader] = []string{strconv.Itoa(context.count)}
-		headers[RateLimitRemainingHeader] = []string{"0"}
+		headers[config.RateLimitLimitHeader] = []string{strconv.Itoa(context.count)}
+		headers[config.RateLimitRemainingHeader] = []string{"0"}
 	}
 	_ = proxywasm.SendHttpResponseWithDetail(
 		cfg.RejectedCode,

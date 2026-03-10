@@ -29,6 +29,10 @@ const (
 	SecondsPerMinute       = 60 * Second
 	SecondsPerHour         = 60 * SecondsPerMinute
 	SecondsPerDay          = 24 * SecondsPerHour
+
+	RateLimitLimitHeader     = "X-RateLimit-Limit"
+	RateLimitRemainingHeader = "X-RateLimit-Remaining"
+	RateLimitResetHeader     = "X-RateLimit-Reset"
 )
 
 var timeWindows = map[string]int64{
@@ -53,9 +57,11 @@ type LimitRule struct {
 	Header      string
 	Tool        string
 	ToolMatcher ToolMatcherType
-	ToolRegexp  *regexp.Regexp
-	Count       int64
-	TimeWindow  int64
+	// ToolRegexp is a compiled regex for tool matching.
+	// Note: regexp.Regexp is safe for concurrent use by multiple goroutines.
+	ToolRegexp *regexp.Regexp
+	Count      int64
+	TimeWindow int64
 }
 
 func InitRedisClusterClient(json gjson.Result, cfg *ClusterMCPToolRateLimitConfig) error {
