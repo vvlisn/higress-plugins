@@ -25,7 +25,8 @@ const (
 
 // Config 插件配置结构
 type Config struct {
-	Enabled bool `json:"enabled"`
+	Enabled       bool              `json:"enabled"`
+	CustomHeaders map[string]string `json:"customHeaders"`
 }
 
 func parseConfig(json gjson.Result, config *Config) error {
@@ -36,13 +37,24 @@ func parseConfig(json gjson.Result, config *Config) error {
 	} else {
 		config.Enabled = enabled.Bool()
 	}
+
+	// 解析自定义请求头配置
+	customHeaders := json.Get("customHeaders")
+	if customHeaders.Exists() && customHeaders.IsObject() {
+		config.CustomHeaders = make(map[string]string)
+		customHeaders.ForEach(func(key, value gjson.Result) bool {
+			config.CustomHeaders[key.String()] = value.String()
+			return true
+		})
+	}
+
 	return nil
 }
 
 func onHttpRequestHeaders(ctx wrapper.HttpContext, config Config) types.Action {
 	// 如果插件被禁用，直接返回
 	if !config.Enabled {
-		return types.HeaderContinue
+		return types.ActionContinue
 	}
 
 	// 检查请求中是否已存在 x-transaction-id header
@@ -59,5 +71,14 @@ func onHttpRequestHeaders(ctx wrapper.HttpContext, config Config) types.Action {
 		log.Debugf("Transaction ID already exists: %s", existingID)
 	}
 
-	return types.HeaderContinue
+	// 添加自定义请求头
+	for key, value := range config.CustomHeaders {
+		if err := proxywasm.AddHttpRequestHeader(key, value); err != nil {
+			log.Errorf("Failed to add custom header %s: %v", key, err)
+		} else {
+			log.Infof("Added custom header: %s = %s", key, value)
+		}
+	}
+
+	return types.ActionContinue
 }

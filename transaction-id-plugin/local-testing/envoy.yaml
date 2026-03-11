@@ -48,7 +48,12 @@ static_resources:
                             "@type": "type.googleapis.com/google.protobuf.StringValue"
                             value: |
                               {
-                                "enabled": true
+                                "enabled": true,
+                                "customHeaders": {
+                                  "x-custom-header": "local-test-value",
+                                  "x-source": "higress-local-envoy",
+                                  "x-test-env": "docker-compose"
+                                }
                               }
                   - name: envoy.filters.http.router
                     typed_config:

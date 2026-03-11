@@ -68,7 +68,7 @@ func TestOnHttpRequestHeadersAddNewID(t *testing.T) {
 		})
 
 		// Should continue immediately
-		require.Equal(t, types.HeaderContinue, action)
+		require.Equal(t, types.ActionContinue, action)
 
 		// Check that x-transaction-id was added
 		headers := host.GetRequestHeaders()
@@ -101,7 +101,7 @@ func TestOnHttpRequestHeadersPreserveExistingID(t *testing.T) {
 		})
 
 		// Should continue immediately
-		require.Equal(t, types.HeaderContinue, action)
+		require.Equal(t, types.ActionContinue, action)
 
 		// Check that x-transaction-id is preserved
 		headers := host.GetRequestHeaders()
@@ -125,7 +125,7 @@ func TestOnHttpRequestHeadersDisabledPlugin(t *testing.T) {
 		})
 
 		// Should continue immediately
-		require.Equal(t, types.HeaderContinue, action)
+		require.Equal(t, types.ActionContinue, action)
 
 		// Check that x-transaction-id was NOT added
 		headers := host.GetRequestHeaders()
@@ -150,7 +150,7 @@ func TestOnHttpRequestHeadersCaseInsensitive(t *testing.T) {
 		})
 
 		// Should continue immediately
-		require.Equal(t, types.HeaderContinue, action)
+		require.Equal(t, types.ActionContinue, action)
 
 		// Envoy normalizes headers to lowercase
 		headers := host.GetRequestHeaders()
@@ -170,5 +170,104 @@ func TestPluginName(t *testing.T) {
 		require.Equal(t, types.OnPluginStartStatusOK, status)
 		// If we get here, the plugin was registered successfully
 		// The plugin name is set in init() via wrapper.SetCtx()
+	})
+}
+
+// TestParseConfigWithCustomHeaders tests the parseConfig function with custom headers
+func TestParseConfigWithCustomHeaders(t *testing.T) {
+	test.RunGoTest(t, func(t *testing.T) {
+		// Test with custom headers
+		config1 := json.RawMessage(`{"enabled": true, "customHeaders": {"x-custom": "value", "x-source": "test"}}`)
+		host, status := test.NewTestHost(config1)
+		defer host.Reset()
+		require.Equal(t, types.OnPluginStartStatusOK, status)
+
+		cfg, err := host.GetMatchConfig()
+		require.NoError(t, err)
+		config := cfg.(*Config)
+		require.True(t, config.Enabled)
+		require.NotNil(t, config.CustomHeaders)
+		require.Equal(t, "value", config.CustomHeaders["x-custom"])
+		require.Equal(t, "test", config.CustomHeaders["x-source"])
+	})
+
+	test.RunGoTest(t, func(t *testing.T) {
+		// Test with empty custom headers
+		config2 := json.RawMessage(`{"enabled": true, "customHeaders": {}}`)
+		host, status := test.NewTestHost(config2)
+		defer host.Reset()
+		require.Equal(t, types.OnPluginStartStatusOK, status)
+
+		cfg, err := host.GetMatchConfig()
+		require.NoError(t, err)
+		config := cfg.(*Config)
+		require.True(t, config.Enabled)
+		require.NotNil(t, config.CustomHeaders)
+		require.Empty(t, config.CustomHeaders)
+	})
+
+	test.RunGoTest(t, func(t *testing.T) {
+		// Test without custom headers
+		config3 := json.RawMessage(`{"enabled": true}`)
+		host, status := test.NewTestHost(config3)
+		defer host.Reset()
+		require.Equal(t, types.OnPluginStartStatusOK, status)
+
+		cfg, err := host.GetMatchConfig()
+		require.NoError(t, err)
+		config := cfg.(*Config)
+		require.True(t, config.Enabled)
+		require.Nil(t, config.CustomHeaders)
+	})
+}
+
+// TestOnHttpRequestHeadersWithCustomHeaders tests adding custom headers
+func TestOnHttpRequestHeadersWithCustomHeaders(t *testing.T) {
+	test.RunTest(t, func(t *testing.T) {
+		config := json.RawMessage(`{"enabled": true, "customHeaders": {"x-custom-header": "custom-value", "x-source": "test-gateway"}}`)
+		host, status := test.NewTestHost(config)
+		defer host.Reset()
+		require.Equal(t, types.OnPluginStartStatusOK, status)
+
+		// Call OnHttpRequestHeaders
+		action := host.CallOnHttpRequestHeaders([][2]string{
+			{":authority", "example.com"},
+			{":path", "/api/test"},
+			{":method", "GET"},
+		})
+
+		// Should continue immediately
+		require.Equal(t, types.ActionContinue, action)
+
+		// Check that custom headers were added
+		headers := host.GetRequestHeaders()
+		require.True(t, test.HasHeaderWithValue(headers, "x-custom-header", "custom-value"))
+		require.True(t, test.HasHeaderWithValue(headers, "x-source", "test-gateway"))
+		// Also verify transaction ID was added
+		require.True(t, test.HasHeader(headers, "x-transaction-id"))
+	})
+}
+
+// TestOnHttpRequestHeadersWithEmptyCustomHeaders tests with empty custom headers
+func TestOnHttpRequestHeadersWithEmptyCustomHeaders(t *testing.T) {
+	test.RunTest(t, func(t *testing.T) {
+		config := json.RawMessage(`{"enabled": true, "customHeaders": {}}`)
+		host, status := test.NewTestHost(config)
+		defer host.Reset()
+		require.Equal(t, types.OnPluginStartStatusOK, status)
+
+		// Call OnHttpRequestHeaders
+		action := host.CallOnHttpRequestHeaders([][2]string{
+			{":authority", "example.com"},
+			{":path", "/api/test"},
+			{":method", "GET"},
+		})
+
+		// Should continue immediately
+		require.Equal(t, types.ActionContinue, action)
+
+		// Check that only transaction ID was added
+		headers := host.GetRequestHeaders()
+		require.True(t, test.HasHeader(headers, "x-transaction-id"))
 	})
 }

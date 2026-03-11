@@ -6,5 +6,9 @@ metadata:
 spec:
   defaultConfig:
     enabled: true
+    # 自定义请求头配置示例
+    customHeaders:
+      x-custom-header: "custom-value"
+      x-source: "higress-gateway"
   # Replace with your actual registry address
   url: oci://your-registry.com/transaction-id-plugin:1.0.0
