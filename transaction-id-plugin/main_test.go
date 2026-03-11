@@ -68,7 +68,7 @@ func TestOnHttpRequestHeadersAddNewID(t *testing.T) {
 		})
 
 		// Should continue immediately
-		require.Equal(t, types.ActionContinue, action)
+		require.Equal(t, types.HeaderContinue, action)
 
 		// Check that x-transaction-id was added
 		headers := host.GetRequestHeaders()
@@ -101,7 +101,7 @@ func TestOnHttpRequestHeadersPreserveExistingID(t *testing.T) {
 		})
 
 		// Should continue immediately
-		require.Equal(t, types.ActionContinue, action)
+		require.Equal(t, types.HeaderContinue, action)
 
 		// Check that x-transaction-id is preserved
 		headers := host.GetRequestHeaders()
@@ -125,7 +125,7 @@ func TestOnHttpRequestHeadersDisabledPlugin(t *testing.T) {
 		})
 
 		// Should continue immediately
-		require.Equal(t, types.ActionContinue, action)
+		require.Equal(t, types.HeaderContinue, action)
 
 		// Check that x-transaction-id was NOT added
 		headers := host.GetRequestHeaders()
@@ -150,7 +150,7 @@ func TestOnHttpRequestHeadersCaseInsensitive(t *testing.T) {
 		})
 
 		// Should continue immediately
-		require.Equal(t, types.ActionContinue, action)
+		require.Equal(t, types.HeaderContinue, action)
 
 		// Envoy normalizes headers to lowercase
 		headers := host.GetRequestHeaders()

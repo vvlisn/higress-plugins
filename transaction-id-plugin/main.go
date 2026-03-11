@@ -42,7 +42,7 @@ func parseConfig(json gjson.Result, config *Config) error {
 func onHttpRequestHeaders(ctx wrapper.HttpContext, config Config) types.Action {
 	// 如果插件被禁用，直接返回
 	if !config.Enabled {
-		return types.ActionContinue
+		return types.HeaderContinue
 	}
 
 	// 检查请求中是否已存在 x-transaction-id header
@@ -59,5 +59,5 @@ func onHttpRequestHeaders(ctx wrapper.HttpContext, config Config) types.Action {
 		log.Debugf("Transaction ID already exists: %s", existingID)
 	}
 
-	return types.ActionContinue
+	return types.HeaderContinue
 }
