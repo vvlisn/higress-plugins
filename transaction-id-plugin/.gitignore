@@ -1,0 +1,33 @@
+# WASM build output
+main.wasm
+*.wasm
+
+# Go build output
+*.exe
+*.dll
+*.so
+*.dylib
+
+# Test output
+*.test
+*.out
+coverage.txt
+coverage.html
+
+# IDE
+.idea/
+.vscode/
+*.swp
+*.swo
+*~
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Dependency directories
+vendor/
+
+# Go workspace
+go.work
+go.work.sum

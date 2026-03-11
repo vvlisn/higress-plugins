@@ -1,0 +1,10 @@
+apiVersion: extensions.higress.io/v1alpha1
+kind: WasmPlugin
+metadata:
+  name: transaction-id-plugin
+  namespace: higress-system
+spec:
+  defaultConfig:
+    enabled: true
+  # Replace with your actual registry address
+  url: oci://your-registry.com/transaction-id-plugin:1.0.0
