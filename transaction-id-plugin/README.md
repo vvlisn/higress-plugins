@@ -7,6 +7,7 @@ Higress WASM Go 插件，为 HTTP 请求自动添加 `x-transaction-id` 请求�
 - 检查请求中是否已存在 `x-transaction-id` header
 - 如果不存在，自动生成 UUID v4 格式的 transaction ID 并添加到请求头
 - 支持通过配置启用/禁用插件
+- 支持添加自定义请求头（可选）
 
 ## 编译
 
@@ -22,6 +23,7 @@ GOOS=wasip1 GOARCH=wasm go build -buildmode=c-shared -o main.wasm ./
 | 参数 | 类型 | 必填 | 默认值 | 说明 |
 |------|------|------|--------|------|
 | enabled | bool | 否 | true | 是否启用插件 |
+| customHeaders | object | 否 | - | 自定义请求头，键值对形式 |
 
 ### 配置示例
 
@@ -35,6 +37,16 @@ enabled: true
 
 ```yaml
 enabled: false
+```
+
+#### 添加自定义请求头
+
+```yaml
+enabled: true
+customHeaders:
+  x-custom-header: "custom-value"
+  x-source: "higress-gateway"
+  x-request-from: "wasm-plugin"
 ```
 
 ## 使用示例
@@ -68,6 +80,31 @@ x-transaction-id: existing-id-123
 GET /api/users HTTP/1.1
 Host: example.com
 x-transaction-id: existing-id-123
+```
+
+### 场景：添加自定义请求头
+
+配置：
+```yaml
+enabled: true
+customHeaders:
+  x-source: "higress-gateway"
+  x-env: "production"
+```
+
+**请求前：**
+```
+GET /api/users HTTP/1.1
+Host: example.com
+```
+
+**经过插件处理后：**
+```
+GET /api/users HTTP/1.1
+Host: example.com
+x-transaction-id: 550e8400-e29b-41d4-a716-446655440000
+x-source: higress-gateway
+x-env: production
 ```
 
 ## 部署方式
@@ -139,6 +176,9 @@ go test -v -run "/wasm"
 - **TestOnHttpRequestHeadersPreserveExistingID**: 测试保留现有 ID
 - **TestOnHttpRequestHeadersDisabledPlugin**: 测试禁用插件时不添加 header
 - **TestOnHttpRequestHeadersCaseInsensitive**: 测试 header 大小写不敏感
+- **TestParseConfigWithCustomHeaders**: 测试自定义请求头配置解析
+- **TestOnHttpRequestHeadersWithCustomHeaders**: 测试添加自定义请求头
+- **TestOnHttpRequestHeadersWithEmptyCustomHeaders**: 测试空自定义请求头配置
 
 ### 测试模式说明
 
@@ -151,6 +191,8 @@ go test -v -run "/wasm"
 - `Added transaction ID: xxx` - 成功添加新的 transaction ID
 - `Transaction ID already exists: xxx` - 请求中已存在 transaction ID
 - `Failed to add transaction ID header: xxx` - 添加 header 失败（错误）
+- `Added custom header: xxx = yyy` - 成功添加自定义请求头
+- `Failed to add custom header xxx: yyy` - 添加自定义请求头失败（错误）
 
 ## 本地测试
 
@@ -212,7 +254,11 @@ configuration:
   "@type": "type.googleapis.com/google.protobuf.StringValue"
   value: |
     {
-      "enabled": true  // 修改为 false 禁用插件
+      "enabled": true,
+      "customHeaders": {
+        "x-custom-header": "local-test-value",
+        "x-source": "higress-local-envoy"
+      }
     }
 ```
 
